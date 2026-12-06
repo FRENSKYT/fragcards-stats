@@ -72,6 +72,7 @@ td.win{color:var(--go);font-weight:600}
 .go{margin-top:16px;width:100%;min-height:56px;border:0;background:var(--go);color:#0f1218;font-size:26px;font-weight:800;letter-spacing:.04em;cursor:pointer;clip-path:polygon(14px 0,100% 0,100% calc(100% - 14px),calc(100% - 14px) 100%,0 100%,0 14px)}
 .go:active{transform:translateY(1px)}
 .ghost{background:transparent;color:var(--ink);border:1px solid var(--line);font-size:18px;min-height:44px;margin-top:8px}
+.pack{display:flex;flex-wrap:wrap;gap:6px}
 .log{font-size:14px;color:var(--mute);margin-top:12px}
 .legend{display:flex;gap:18px;flex-wrap:wrap;font-size:14px;color:var(--mute)}
 .legend i{display:inline-block;width:18px;height:3px;vertical-align:middle;margin-right:6px}
@@ -160,6 +161,7 @@ ul{padding-left:1.2em;max-width:72ch}li{margin-bottom:6px}
 </div>
 </div>
 <div>
+<div id="siLast" style="margin-bottom:12px"></div>
 <div class="rows" id="siRows"></div>
 <p class="log" id="siLog">Appuie sur « Ouvrir » pour lancer une simulation.</p>
 </div>
@@ -174,6 +176,7 @@ ul{padding-left:1.2em;max-width:72ch}li{margin-bottom:6px}
 <li>Chance sur N boosters = 1 − (1 − p)<sup>N</sup>. Chaque ouverture est indépendante : 30 boosters sans Légendaire ne rendent pas la suivante plus probable.</li>
 <li>« 1 sur X » = 1 ÷ p, le nombre moyen de boosters entre deux hits. La médiane (50 % de chance) est plus basse : environ 0,69 × X.</li>
 <li>Les taux affichés en jeu sont arrondis (99 %, 0,052 %…). « > 99 % » pour la Rare du Major est compté ici comme 99,5 %. Le God pack (1 sur 50 000) n'existe que dans le Standard.</li>
+<li>Le simulateur tire 5 cartes par booster : 4 cartes libres et 1 carte garantie (Peu commune ou mieux en Standard, Épique ou mieux en Major). Le jeu ne publie pas les taux carte par carte : ils sont estimés pour retrouver exactement les chances par booster affichées. Le contenu d'un God pack n'est pas publié, il est donc compté à part.</li>
 <li>Standard : au moins une Peu commune ou mieux par booster. Major : au moins une Épique ou mieux par booster.</li>
 </ul>
 <p class="mute" style="margin-top:24px">Statistiques pour le jeu Frag Cards : <a href="https://app.evafragcards.com" style="color:var(--go)">app.evafragcards.com</a>. Outil non officiel, calculé à partir des taux affichés dans le jeu.</p>
@@ -285,24 +288,50 @@ $('spOut').innerHTML=[
 $('spNote').textContent=`Chance par booster pour cette carte : ${pct(p)} (${oneIn(p)}). « Toute la rareté » suppose ${nf.format(K)} cartes tirées au hasard sans exclusion des doublons (problème du collectionneur).`;
 }
 
-/* --- simulator --- */
+/* --- simulator : 5 vraies cartes par booster ---
+   Cartes 1 à 4 : tirage parmi toutes les raretés du booster.
+   Carte 5 : carte garantie (Peu commune+ en Standard, Épique+ en Major).
+   Les taux par carte sont ajustés pour retrouver les chances « par booster » du jeu. */
+const ORDER=['common','uncommon','rare','epic','legendary','mythic'];
+function fitSlots(pk){
+const pp=P[pk].p,ks=ORDER.filter(k=>pp[k]>0),base=ks[0],up=ks.slice(1),q={};
+for(const k of up)q[k]=.01;
+for(let it=0;it<300;it++)for(const k of up){
+const f=x=>{const a=up.reduce((t,j)=>t+(j===k?x:q[j]),0);return 1-Math.pow(1-x,4)*(1-x/a)-pp[k]};
+let lo=1e-12,hi=.99;for(let i=0;i<60;i++){const m=(lo+hi)/2;if(f(m)<0)lo=m;else hi=m}q[k]=(lo+hi)/2}
+const a=up.reduce((t,j)=>t+q[j],0);
+const slot=Object.assign({[base]:1-a},q),last={};for(const k of up)last[k]=q[k]/a;
+return {slot,last};
+}
+const SL={std:fitSlots('std'),maj:fitSlots('maj')};
+const pick=d=>{let x=Math.random();for(const k in d){x-=d[k];if(x<0)return k}return Object.keys(d).pop()};
+const RN=k=>R.find(r=>r.k===k);
 let sim=null;
 const siCost=()=>{$('siCost').textContent=fmt(Math.max(1,+$('siN').value||1)*P[$('siP').value].price)};
 $('siN').oninput=siCost;$('siP').oninput=()=>{sim=null;siCost();renderSim()};
 $('siGo').onclick=()=>{const pk=$('siP').value,n=Math.min(20000,Math.max(1,Math.floor(+$('siN').value||1)));
-if(!sim||sim.pk!==pk)sim={pk,opened:0,c:{},first:{}};
-const pp=P[pk].p;
-for(let i=0;i<n;i++){sim.opened++;for(const r of R){const p=pp[r.k];if(p&&Math.random()<p){sim.c[r.k]=(sim.c[r.k]||0)+1;if(!sim.first[r.k])sim.first[r.k]=sim.opened}}}
+if(!sim||sim.pk!==pk)sim={pk,opened:0,cards:{},packs:{},first:{},last:[],god:0,godFirst:0};
+const sl=SL[pk],gp=P[pk].p.god;
+for(let i=0;i<n;i++){sim.opened++;
+const b=[pick(sl.slot),pick(sl.slot),pick(sl.slot),pick(sl.slot),pick(sl.last)];
+const seen=new Set(b);
+for(const k of b)sim.cards[k]=(sim.cards[k]||0)+1;
+for(const k of seen){sim.packs[k]=(sim.packs[k]||0)+1;if(!sim.first[k])sim.first[k]=sim.opened}
+if(gp&&Math.random()<gp){sim.god++;if(!sim.godFirst)sim.godFirst=sim.opened}
+sim.last=b.sort((x,y)=>ORDER.indexOf(x)-ORDER.indexOf(y))}
 renderSim()};
 $('siReset').onclick=()=>{sim=null;renderSim()};
 function renderSim(){
 const pk=$('siP').value,pp=P[pk].p;
-if(!sim){$('siRows').innerHTML='';$('siLog').textContent='Appuie sur « Ouvrir » pour lancer une simulation.';return}
-const N=sim.opened;
-$('siRows').innerHTML=R.filter(r=>pp[r.k]).map(r=>{const c=sim.c[r.k]||0,e=N*pp[r.k],share=c/N;
-return `<div class="row">${tag(r)}<div class="bar"><i style="width:${Math.min(100,share*100).toFixed(2)}%;background:${fill(r)}"></i></div><div class="pct" style="color:${r.c}">${nf.format(c)}</div>
-<div class="sub"><span>Attendu <b>${e>=10?fmt(e):nf.format(+e.toPrecision(2))}</b></span><span>${c?'1re au booster <b>'+nf.format(sim.first[r.k])+'</b>':'Pas encore tombée'}</span></div></div>`}).join('');
-$('siLog').textContent=`${nf.format(N)} boosters ${P[pk].name} ouverts, ${fmt(N*P[pk].price)} frags dépensés. Le chiffre = nombre de boosters contenant au moins une carte de cette rareté.`;
+if(!sim){$('siLast').innerHTML='';$('siRows').innerHTML='';$('siLog').textContent='Appuie sur « Ouvrir » pour lancer une simulation.';return}
+const N=sim.opened,ex=x=>x>=10?fmt(x):nf.format(+x.toPrecision(2));
+$('siLast').innerHTML=`<div class="mute" style="font-size:14px;margin-bottom:6px">Dernier booster ouvert (5 cartes)</div><div class="pack">${sim.last.map(k=>tag(RN(k))).join('')}</div>`;
+$('siRows').innerHTML=ORDER.filter(k=>pp[k]).map(k=>{const r=RN(k),c=sim.cards[k]||0,b=sim.packs[k]||0;
+return `<div class="row">${tag(r)}<div class="bar"><i style="width:${(b/N*100).toFixed(2)}%;background:${fill(r)}"></i></div><div class="pct" style="color:${r.c}">${nf.format(c)}</div>
+<div class="sub"><span>Dans <b>${nf.format(b)}</b> boosters (attendu ${ex(N*pp[k])})</span><span>${b?'1re au booster <b>'+nf.format(sim.first[k])+'</b>':'Pas encore tombée'}</span></div></div>`}).join('')+
+(pp.god?`<div class="row">${tag(RN('god'))}<div class="bar"><i style="width:${sim.god?100:0}%;background:var(--gold)"></i></div><div class="pct" style="color:var(--god)">${nf.format(sim.god)}</div>
+<div class="sub"><span>Attendu <b>${ex(N*pp.god)}</b></span><span>${sim.god?'1er au booster <b>'+nf.format(sim.godFirst)+'</b>':'Pas encore tombé'}</span></div></div>`:'');
+$('siLog').textContent=`${nf.format(N)} boosters ${P[pk].name} ouverts = ${fmt(N*5)} cartes, ${fmt(N*P[pk].price)} frags dépensés. Le grand chiffre = nombre de cartes obtenues ; la barre = part des boosters qui en contenaient au moins une.`;
 }
 
 function render(keepInput){
