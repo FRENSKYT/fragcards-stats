@@ -1,0 +1,320 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Frag Cards Chances</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@600;700;800&family=Noto+Sans:wght@400;600&display=swap" rel="stylesheet">
+<style>
+/* VOICE  outil de joueur, précis comme une fiche de drop rates
+   IDEA   l'écran de boutique du jeu : panneaux sombres, étiquettes de rareté biseautées, bouton vert
+   PICTURE les barres de rareté géantes qui se remplissent avec le budget
+   COLOUR fond nuit #0f1218, panneaux #171b23, couleurs de rareté du jeu, vert #7cf98a pour l'action
+   TYPE   Barlow Condensed 700 (titres, chiffres) + Noto Sans
+   LAYOUT laptop : réglages à gauche, barres à droite ; téléphone : titre, barres, réglages */
+:root{color-scheme:dark;--bg:#0f1218;--panel:#171b23;--panel2:#1d222c;--line:#2a303b;--ink:#eceff4;--mute:#9aa3b2;--go:#7cf98a;
+--common:#a7a9b4;--uncommon:#6cc077;--rare:#4f9cf5;--epic:#9b6cf6;--legendary:#f6c64f;--mythic:#ee5fc8;--god:#d9b45a;
+--rainbow:linear-gradient(90deg,#3ec6f0,#8be38a 35%,#f2e94e 60%,#ee5fc8);--gold:linear-gradient(90deg,#b98d35,#f3dc8d 50%,#b98d35)}
+:root[data-theme=light],:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+html,body{margin:0}
+body{background:var(--bg);color:var(--ink);font:16px/1.55 "Noto Sans",system-ui,sans-serif;overflow-x:clip}
+h1,h2,h3,.big,.tag,button,.num{font-family:"Barlow Condensed","Arial Narrow",sans-serif}
+h1{font-size:clamp(34px,5vw,52px);line-height:1.05;letter-spacing:-.01em;margin:0 0 6px;text-wrap:balance}
+h2{font-size:clamp(26px,3.4vw,36px);line-height:1.05;margin:0 0 8px;text-wrap:balance}
+p{margin:0 0 12px;max-width:68ch}
+.mute{color:var(--mute)}
+.band{padding-block:clamp(28px,4vw,56px);padding-inline:max(5vw,16px)}
+.wrap{max-width:1240px;margin:0 auto}
+.alt{background:#12161d;border-block:1px solid var(--line)}
+.top{display:grid;grid-template-columns:minmax(0,5fr) minmax(0,7fr);gap:clamp(20px,3vw,40px);align-items:start}
+.panel{background:var(--panel);border:1px solid var(--line);padding:20px}
+.tabs{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin:14px 0 18px}
+.tabs button,.chips button{min-height:48px;border:1px solid var(--line);background:var(--panel2);color:var(--mute);font-size:22px;font-weight:700;letter-spacing:.02em;cursor:pointer;clip-path:polygon(0 0,calc(100% - 12px) 0,100% 12px,100% 100%,12px 100%,0 calc(100% - 12px))}
+.tabs button[aria-pressed=true]{color:#0f1218;background:var(--rare)}
+.tabs button.maj[aria-pressed=true]{background:var(--epic)}
+.chips{display:flex;flex-wrap:wrap;gap:8px;margin:10px 0}
+.chips button{font-size:18px;min-height:44px;padding:0 16px}
+.chips button[aria-pressed=true]{color:#0f1218;background:var(--ink)}
+button:focus-visible,input:focus-visible,select:focus-visible{outline:2px solid var(--go);outline-offset:2px}
+label{display:block;font-size:14px;color:var(--mute);margin:12px 0 6px}
+input[type=number],select{width:100%;font:16px "Noto Sans",sans-serif;background:var(--bg);color:var(--ink);border:1px solid #3a4150;padding:11px 12px;min-height:46px}
+input[type=range]{width:100%;accent-color:var(--go);height:32px}
+.price{display:flex;align-items:baseline;gap:10px;flex-wrap:wrap}
+.price .big{font-size:clamp(40px,6vw,64px);font-weight:800;line-height:1;color:var(--go)}
+.presets{display:flex;flex-wrap:wrap;gap:6px;margin-top:8px}
+.presets button{min-height:40px;padding:0 12px;border:1px solid var(--line);background:transparent;color:var(--ink);font-size:17px;cursor:pointer}
+.presets button:hover{border-color:var(--go)}
+.tag{display:inline-block;padding:2px 14px 2px 10px;font-size:17px;font-weight:700;letter-spacing:.06em;text-transform:uppercase;color:#0f1218;clip-path:polygon(0 0,100% 0,calc(100% - 9px) 100%,0 100%);white-space:nowrap}
+.rows{display:grid;gap:10px}
+.row{display:grid;grid-template-columns:8.5em minmax(0,1fr) 5.6em;gap:12px;align-items:center;padding:12px 14px;background:var(--panel);border:1px solid var(--line)}
+.bar{height:26px;background:var(--panel2);position:relative;overflow:hidden}
+.bar i{position:absolute;inset:0 auto 0 0;transition:width .45s cubic-bezier(.2,.8,.2,1)}
+.pct{font:800 clamp(24px,3vw,32px)/1 "Barlow Condensed",sans-serif;text-align:right;white-space:nowrap}
+.sub{grid-column:2/4;font-size:14px;color:var(--mute);display:flex;flex-wrap:wrap;gap:4px 16px;margin-top:-4px}
+.sub b{color:var(--ink);font-weight:600;white-space:nowrap}
+.none{opacity:.45}
+.fig{position:relative;min-height:360px}
+.fig>svg{position:absolute;inset:0;width:100%;height:100%}
+svg text{font:14px "Noto Sans",sans-serif;fill:var(--mute);paint-order:stroke;stroke:var(--bg);stroke-width:4px}
+.scroll{overflow-x:auto}
+table{border-collapse:collapse;width:100%;font-variant-numeric:tabular-nums}
+th,td{padding:10px 12px;border-bottom:1px solid var(--line);text-align:right;white-space:nowrap}
+th{font-weight:600;color:var(--mute);font-size:14px}
+th:first-child,td:first-child{text-align:left}
+td.win{color:var(--go);font-weight:600}
+.two{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:clamp(20px,3vw,40px);align-items:start}
+.three{display:grid;grid-template-columns:repeat(auto-fit,minmax(13em,1fr));gap:10px}
+.kpi{background:var(--panel);border:1px solid var(--line);padding:14px}
+.kpi .num{font-size:clamp(26px,3.2vw,36px);font-weight:800;line-height:1.05;white-space:nowrap}
+.kpi span{font-size:14px;color:var(--mute)}
+.go{margin-top:16px;width:100%;min-height:56px;border:0;background:var(--go);color:#0f1218;font-size:26px;font-weight:800;letter-spacing:.04em;cursor:pointer;clip-path:polygon(14px 0,100% 0,100% calc(100% - 14px),calc(100% - 14px) 100%,0 100%,0 14px)}
+.go:active{transform:translateY(1px)}
+.ghost{background:transparent;color:var(--ink);border:1px solid var(--line);font-size:18px;min-height:44px;margin-top:8px}
+.log{font-size:14px;color:var(--mute);margin-top:12px}
+.legend{display:flex;gap:18px;flex-wrap:wrap;font-size:14px;color:var(--mute)}
+.legend i{display:inline-block;width:18px;height:3px;vertical-align:middle;margin-right:6px}
+details{margin-top:8px}summary{cursor:pointer;color:var(--mute)}
+ul{padding-left:1.2em;max-width:72ch}li{margin-bottom:6px}
+@media(max-width:900px){.top,.two{grid-template-columns:minmax(0,1fr)}.top .rowsbox{order:-1}}
+@media(max-width:600px){.row{grid-template-columns:7.2em minmax(0,1fr) 4.8em;padding:10px}.sub{grid-column:1/4;margin-top:0}th,td{padding:8px 6px;font-size:13px}.tag{font-size:15px}}
+@media(prefers-reduced-motion:reduce){.bar i{transition:none}}
+</style>
+</head>
+<body>
+<section class="band">
+<div class="wrap">
+<h1>Frag Cards : tes vraies chances de drop</h1>
+<p class="mute">Choisis un booster et un budget : chaque barre donne la probabilité d'avoir au moins une carte de cette rareté.</p>
+<div class="top">
+<div class="panel">
+<div class="tabs" role="group" aria-label="Type de booster">
+<button id="tStd" aria-pressed="true">Standard · 100</button>
+<button id="tMaj" class="maj" aria-pressed="false">Major · 800</button>
+</div>
+<label for="nb">Nombre de boosters</label>
+<input id="nb" type="number" min="1" max="100000" step="1" value="10" inputmode="numeric">
+<label for="sl">Ou glisse le budget (échelle logarithmique)</label>
+<input id="sl" type="range" min="0" max="1000" step="1" aria-label="Budget">
+<div class="presets" id="pre"></div>
+<label>Budget total</label>
+<div class="price"><span class="big num" id="cost">1 000</span><span class="mute">frags</span></div>
+<p class="mute" id="guar" style="margin-top:10px"></p>
+</div>
+<div class="rowsbox">
+<div class="rows" id="rows"></div>
+</div>
+</div>
+</div>
+</section>
+
+<section class="band alt">
+<div class="wrap">
+<h2 id="cTitle">Standard ou Major : qui rapporte le plus pour tes frags ?</h2>
+<p class="mute">Probabilité d'avoir au moins une carte de la rareté choisie selon les frags dépensés, pour les deux boosters. La ligne verte marque ton budget actuel.</p>
+<div class="chips" id="cRar" role="group" aria-label="Rareté du graphique"></div>
+<div class="legend"><span><i style="background:var(--rare)"></i>Standard (100 frags)</span><span><i style="background:var(--epic)"></i>Major (800 frags)</span><span><i style="background:var(--go)"></i>Ton budget</span></div>
+<div class="fig" id="fig"><svg id="chart" role="img" aria-label="Courbes de probabilité selon les frags dépensés"></svg></div>
+</div>
+</section>
+
+<section class="band">
+<div class="wrap">
+<h2 id="tTitle">Le coût moyen d'une rareté, booster par booster</h2>
+<p class="mute">« Frags moyens » = prix du booster ÷ chance par booster : en moyenne, combien tu dépenses pour tomber sur un booster contenant cette rareté. « Frags pour 90 % » = budget pour avoir 9 chances sur 10 d'en avoir au moins une.</p>
+<div class="scroll"><table id="cmp"></table></div>
+</div>
+</section>
+
+<section class="band alt">
+<div class="wrap two">
+<div>
+<h2>Une carte précise</h2>
+<p class="mute">Tu vises une carte en particulier ? Indique combien de cartes différentes existent dans sa rareté. Estimation : chaque booster qui contient la rareté donne une carte au hasard parmi elles.</p>
+<div class="panel">
+<label for="spR">Rareté</label><select id="spR"></select>
+<label for="spP">Booster</label><select id="spP"><option value="std">Standard (100 frags)</option><option value="maj">Major (800 frags)</option></select>
+<label for="spK">Cartes différentes dans cette rareté (exemple : 20)</label>
+<input id="spK" type="number" min="1" max="1000" value="20" inputmode="numeric">
+</div>
+</div>
+<div>
+<div class="three" id="spOut"></div>
+<p class="log" id="spNote"></p>
+</div>
+</div>
+</section>
+
+<section class="band">
+<div class="wrap two">
+<div>
+<h2>Simulateur d'ouverture</h2>
+<p class="mute">Ouvre des boosters virtuels avec les taux officiels, pour voir à quoi ressemble la chance (ou la malchance) en vrai.</p>
+<div class="panel">
+<label for="siP">Booster</label><select id="siP"><option value="std">Standard (100 frags)</option><option value="maj">Major (800 frags)</option></select>
+<label for="siN">Nombre de boosters à ouvrir</label>
+<input id="siN" type="number" min="1" max="20000" value="100" inputmode="numeric">
+<button class="go" id="siGo">Ouvrir · <span id="siCost">10 000</span> frags</button>
+<button class="go ghost" id="siReset">Remettre à zéro</button>
+</div>
+</div>
+<div>
+<div class="rows" id="siRows"></div>
+<p class="log" id="siLog">Appuie sur « Ouvrir » pour lancer une simulation.</p>
+</div>
+</div>
+</section>
+
+<section class="band alt">
+<div class="wrap">
+<h2>Comment lire ces chiffres</h2>
+<ul>
+<li>Les taux du jeu sont des chances <b>par booster</b> d'avoir <b>au moins une</b> carte de la rareté. Un booster peut en contenir plusieurs, donc ce ne sont pas des taux par carte.</li>
+<li>Chance sur N boosters = 1 − (1 − p)<sup>N</sup>. Chaque ouverture est indépendante : 30 boosters sans Légendaire ne rendent pas la suivante plus probable.</li>
+<li>« 1 sur X » = 1 ÷ p, le nombre moyen de boosters entre deux hits. La médiane (50 % de chance) est plus basse : environ 0,69 × X.</li>
+<li>Les taux affichés en jeu sont arrondis (99 %, 0,052 %…). « > 99 % » pour la Rare du Major est compté ici comme 99,5 %. Le God pack (1 sur 50 000) n'existe que dans le Standard.</li>
+<li>Standard : au moins une Peu commune ou mieux par booster. Major : au moins une Épique ou mieux par booster.</li>
+</ul>
+</div>
+</section>
+
+<script>
+{
+const R=[
+{k:'common',n:'Commune',c:'var(--common)'},
+{k:'uncommon',n:'Peu commune',c:'var(--uncommon)'},
+{k:'rare',n:'Rare',c:'var(--rare)'},
+{k:'epic',n:'Épique',c:'var(--epic)'},
+{k:'legendary',n:'Légendaire',c:'var(--legendary)'},
+{k:'mythic',n:'Mythique',c:'var(--mythic)',bg:'var(--rainbow)'},
+{k:'god',n:'God pack',c:'var(--god)',bg:'var(--gold)'}];
+const P={
+std:{name:'Standard',price:100,guar:'Garanti : au moins une Peu commune ou mieux dans chaque booster.',p:{common:.99,uncommon:.82,rare:.57,epic:.067,legendary:.0057,mythic:.00052,god:1/50000}},
+maj:{name:'Major',price:800,guar:'Garanti : au moins une Épique ou mieux dans chaque booster.',p:{common:0,uncommon:0,rare:.995,epic:.98,legendary:.033,mythic:.0057,god:0}}};
+const nf=new Intl.NumberFormat('fr-FR');
+const $=id=>document.getElementById(id);
+const fmt=x=>nf.format(Math.round(x));
+const pct=x=>{const v=x*100;if(v<=0)return '0 %';if(v>=99.95)return v>=100-1e-9?'100 %':'> 99,9 %';
+const d=v>=10?1:v>=1?2:Math.max(2,1-Math.floor(Math.log10(v))+1);return new Intl.NumberFormat('fr-FR',{maximumFractionDigits:Math.min(d,6)}).format(+v.toFixed(Math.min(d,6)))+' %'};
+const atLeast=(p,n)=>1-Math.pow(1-p,n);
+const need=(p,q)=>p<=0?Infinity:p>=1?1:Math.ceil(Math.log(1-q)/Math.log(1-p));
+const oneIn=p=>p<=0?'—':'1 sur '+nf.format(+(1/p).toPrecision(p>.1?2:3));
+const tag=r=>`<span class="tag" style="background:${r.bg||r.c}">${r.n}</span>`;
+const fill=r=>r.bg||r.c;
+
+let st={pack:'std',n:10,cr:'legendary'};
+try{Object.assign(st,JSON.parse(localStorage.getItem('fc-odds')||'{}'))}catch(e){}
+const save=()=>{try{localStorage.setItem('fc-odds',JSON.stringify(st))}catch(e){}};
+
+/* --- budget ↔ slider (log) --- */
+const MIN=1,MAX=10000;
+const toSl=n=>Math.round(1000*Math.log(n/MIN)/Math.log(MAX/MIN));
+const fromSl=v=>Math.max(1,Math.round(MIN*Math.pow(MAX/MIN,v/1000)));
+
+$('pre').innerHTML=[1,10,25,50,100,500,1000].map(n=>`<button data-n="${n}">${nf.format(n)}</button>`).join('');
+$('pre').onclick=e=>{const b=e.target.closest('button');if(b){st.n=+b.dataset.n;render()}};
+$('nb').oninput=()=>{const v=Math.floor(+$('nb').value);if(v>=1){st.n=Math.min(v,100000);render(true)}};
+$('sl').oninput=()=>{st.n=fromSl(+$('sl').value);render()};
+$('tStd').onclick=()=>{st.pack='std';render()};
+$('tMaj').onclick=()=>{st.pack='maj';render()};
+
+function renderTop(keepInput){
+const pk=P[st.pack],n=st.n;
+$('tStd').setAttribute('aria-pressed',st.pack==='std');$('tMaj').setAttribute('aria-pressed',st.pack==='maj');
+if(!keepInput)$('nb').value=n;
+$('sl').value=toSl(Math.min(n,MAX));
+$('cost').textContent=fmt(n*pk.price);
+$('guar').textContent=pk.guar;
+$('rows').innerHTML=R.map(r=>{const p=pk.p[r.k];
+if(!p)return `<div class="row none">${tag(r)}<div class="bar"></div><div class="pct">—</div><div class="sub">Absente de ce booster</div></div>`;
+const a=atLeast(p,n),exp=n*p;
+return `<div class="row">${tag(r)}<div class="bar"><i style="width:${(a*100).toFixed(2)}%;background:${fill(r)}"></i></div><div class="pct" style="color:${r.c}">${pct(a)}</div>
+<div class="sub"><span>Par booster <b>${pct(p)}</b> (${oneIn(p)})</span><span>Boosters attendus <b>${exp>=10?fmt(exp):nf.format(+exp.toPrecision(2))}</b></span><span>90 % après <b>${nf.format(need(p,.9))} boosters</b></span></div></div>`}).join('');
+}
+
+/* --- chart --- */
+const CR=['rare','epic','legendary','mythic'];
+$('cRar').innerHTML=CR.map(k=>`<button data-k="${k}">${R.find(r=>r.k===k).n}</button>`).join('');
+$('cRar').onclick=e=>{const b=e.target.closest('button');if(b){st.cr=b.dataset.k;render()}};
+const s=$('chart');
+function draw(){
+const W=s.clientWidth,H=s.clientHeight;if(!W||!H)return;
+const m={l:W<520?40:52,r:16,t:16,b:40},iw=W-m.l-m.r,ih=H-m.t-m.b;
+const fMin=100,fMax=2e6,lx=f=>m.l+iw*Math.log(f/fMin)/Math.log(fMax/fMin),ly=p=>m.t+ih*(1-p);
+const ticks=[100,1e3,1e4,1e5,1e6].filter((t,i)=>W>=520||i%2===0);
+const lab=t=>t>=1e6?t/1e6+' M':t>=1e3?t/1e3+' k':t;
+let g='';
+for(const p of [0,.25,.5,.75,1])g+=`<line x1="${m.l}" x2="${W-m.r}" y1="${ly(p)}" y2="${ly(p)}" stroke="var(--line)"/><text x="${m.l-8}" y="${ly(p)+5}" text-anchor="end">${p*100} %</text>`;
+for(const t of ticks)g+=`<line x1="${lx(t)}" x2="${lx(t)}" y1="${m.t}" y2="${m.t+ih}" stroke="var(--line)" stroke-dasharray="2 4"/><text x="${lx(t)}" y="${H-14}" text-anchor="middle">${lab(t)} frags</text>`;
+const path=(pk,col)=>{const p=P[pk].p[st.cr],pr=P[pk].price;let d='';const steps=Math.max(200,Math.floor(iw));
+for(let i=0;i<=steps;i++){const f=fMin*Math.pow(fMax/fMin,i/steps);const v=atLeast(p,Math.floor(f/pr));d+=(i?'L':'M')+lx(f).toFixed(1)+','+ly(v).toFixed(1)}
+return `<path d="${d}" fill="none" stroke="${col}" stroke-width="3" stroke-linejoin="round"/>`};
+g+=path('std','var(--rare)')+path('maj','var(--epic)');
+const bud=st.n*P[st.pack].price;
+if(bud>=fMin&&bud<=fMax){const x=lx(bud);g+=`<line x1="${x}" x2="${x}" y1="${m.t}" y2="${m.t+ih}" stroke="var(--go)" stroke-width="2"/>`;
+const a=atLeast(P.std.p[st.cr],Math.floor(bud/100)),b=atLeast(P.maj.p[st.cr],Math.floor(bud/800));
+g+=`<circle cx="${x}" cy="${ly(a)}" r="5" fill="var(--rare)"/><circle cx="${x}" cy="${ly(b)}" r="5" fill="var(--epic)"/>`;
+const right=x<W-200;g+=`<text x="${x+(right?10:-10)}" y="${m.t+16}" text-anchor="${right?'start':'end'}" style="fill:var(--ink)">${fmt(bud)} frags : Std ${pct(a)} · Major ${pct(b)}</text>`}
+s.innerHTML=g;
+}
+const ro=new ResizeObserver(draw);ro.observe(s);
+
+/* --- comparison table --- */
+function renderTable(){
+const rows=['rare','epic','legendary','mythic'].map(k=>{const r=R.find(x=>x.k===k);
+const v=pk=>{const p=P[pk].p[k],pr=P[pk].price;return{avg:pr/p,n90:need(p,.9)*pr}};
+const a=v('std'),b=v('maj'),win=a.avg<=b.avg?'std':'maj';
+return {r,a,b,win,ratio:Math.max(a.avg,b.avg)/Math.min(a.avg,b.avg)}});
+$('cmp').innerHTML=`<thead><tr><th>Rareté</th><th>Standard<br>frags moyens</th><th>Standard<br>frags pour 90 %</th><th>Major<br>frags moyens</th><th>Major<br>frags pour 90 %</th><th>Le moins cher</th></tr></thead><tbody>`+
+rows.map(x=>`<tr><td>${tag(x.r)}</td><td class="${x.win==='std'?'win':''}">${fmt(x.a.avg)}</td><td>${fmt(x.a.n90)}</td><td class="${x.win==='maj'?'win':''}">${fmt(x.b.avg)}</td><td>${fmt(x.b.n90)}</td><td>${x.win==='std'?'Standard':'Major'} (−${Math.round((1-1/x.ratio)*100)} %)</td></tr>`).join('')+'</tbody>';
+}
+
+/* --- specific card --- */
+$('spR').innerHTML=['rare','epic','legendary','mythic'].map(k=>`<option value="${k}">${R.find(r=>r.k===k).n}</option>`).join('');
+$('spR').value='legendary';
+for(const id of ['spR','spP','spK'])$(id).oninput=renderSpec;
+function renderSpec(){
+const k=$('spR').value,pk=P[$('spP').value],K=Math.max(1,Math.floor(+$('spK').value||1));
+const p=pk.p[k]/K;let H=0;for(let i=1;i<=K;i++)H+=1/i;
+const n50=need(p,.5),n90=need(p,.9),full=K*H/pk.p[k];
+$('spOut').innerHTML=[
+['50 % de chance',n50,n50*pk.price],['90 % de chance',n90,n90*pk.price],['Toute la rareté (moyenne)',Math.ceil(full),Math.ceil(full)*pk.price]
+].map(([t,n,f])=>`<div class="kpi"><span>${t}</span><div class="num">${fmt(f)} frags</div><span>${nf.format(n)} boosters</span></div>`).join('');
+$('spNote').textContent=`Chance par booster pour cette carte : ${pct(p)} (${oneIn(p)}). « Toute la rareté » suppose ${nf.format(K)} cartes tirées au hasard sans exclusion des doublons (problème du collectionneur).`;
+}
+
+/* --- simulator --- */
+let sim=null;
+const siCost=()=>{$('siCost').textContent=fmt(Math.max(1,+$('siN').value||1)*P[$('siP').value].price)};
+$('siN').oninput=siCost;$('siP').oninput=()=>{sim=null;siCost();renderSim()};
+$('siGo').onclick=()=>{const pk=$('siP').value,n=Math.min(20000,Math.max(1,Math.floor(+$('siN').value||1)));
+if(!sim||sim.pk!==pk)sim={pk,opened:0,c:{},first:{}};
+const pp=P[pk].p;
+for(let i=0;i<n;i++){sim.opened++;for(const r of R){const p=pp[r.k];if(p&&Math.random()<p){sim.c[r.k]=(sim.c[r.k]||0)+1;if(!sim.first[r.k])sim.first[r.k]=sim.opened}}}
+renderSim()};
+$('siReset').onclick=()=>{sim=null;renderSim()};
+function renderSim(){
+const pk=$('siP').value,pp=P[pk].p;
+if(!sim){$('siRows').innerHTML='';$('siLog').textContent='Appuie sur « Ouvrir » pour lancer une simulation.';return}
+const N=sim.opened;
+$('siRows').innerHTML=R.filter(r=>pp[r.k]).map(r=>{const c=sim.c[r.k]||0,e=N*pp[r.k],share=c/N;
+return `<div class="row">${tag(r)}<div class="bar"><i style="width:${Math.min(100,share*100).toFixed(2)}%;background:${fill(r)}"></i></div><div class="pct" style="color:${r.c}">${nf.format(c)}</div>
+<div class="sub"><span>Attendu <b>${e>=10?fmt(e):nf.format(+e.toPrecision(2))}</b></span><span>${c?'1re au booster <b>'+nf.format(sim.first[r.k])+'</b>':'Pas encore tombée'}</span></div></div>`}).join('');
+$('siLog').textContent=`${nf.format(N)} boosters ${P[pk].name} ouverts, ${fmt(N*P[pk].price)} frags dépensés. Le chiffre = nombre de boosters contenant au moins une carte de cette rareté.`;
+}
+
+function render(keepInput){
+renderTop(keepInput);
+for(const b of $('cRar').children)b.setAttribute('aria-pressed',b.dataset.k===st.cr);
+$('cTitle').textContent=titleFor(st.cr);
+draw();save();
+}
+function titleFor(k){const a=P.std.price/P.std.p[k],b=P.maj.price/P.maj.p[k],n=R.find(r=>r.k===k).n;
+return a<b?`${n} : le Standard revient ${Math.round((1-a/b)*100)} % moins cher que le Major`:`${n} : le Major revient ${Math.round((1-b/a)*100)} % moins cher que le Standard`}
+
+renderTable();renderSpec();siCost();render();
+}
+</script>
+</body>
+</html>
