@@ -77,6 +77,8 @@ td.win{color:var(--go);font-weight:600}
 .card::before{content:"";position:absolute;inset:0;background:var(--cc);opacity:.18}
 .card b{position:relative;font:800 clamp(13px,1.6vw,17px)/1.05 "Barlow Condensed",sans-serif;text-transform:uppercase;letter-spacing:.04em;text-align:center;color:var(--ink)}
 .card i{position:relative;width:46%;aspect-ratio:1;border:3px solid var(--ccs);transform:rotate(45deg);margin-top:14%}
+.card .sh{display:none}
+@media(max-width:600px){.card .lg{display:none}.card .sh{display:inline}}
 .card.hi{border-color:var(--ccs);box-shadow:0 0 18px -4px var(--ccs)}
 .god{color:#0f1218;padding:16px;margin-bottom:12px;clip-path:polygon(0 0,calc(100% - 16px) 0,100% 16px,100% 100%,16px 100%,0 calc(100% - 16px));background-image:linear-gradient(100deg,#b98d35,#f3dc8d 25%,#c99a3e 50%,#f3dc8d 75%,#b98d35);background-size:200% 100%;animation:shine 4s linear infinite}
 .god h3{margin:0;font-size:clamp(30px,4vw,44px);line-height:1;letter-spacing:.02em}
@@ -189,7 +191,7 @@ ul{padding-left:1.2em;max-width:72ch}li{margin-bottom:6px}
 <li>« 1 sur X » = 1 ÷ p, le nombre moyen de boosters entre deux hits. La médiane (50 % de chance) est plus basse : environ 0,69 × X.</li>
 <li>Les taux affichés en jeu sont arrondis (99 %, 0,052 %…). « > 99 % » pour la Rare du Major est compté ici comme 99,5 %. Le God pack (1 sur 50 000) n'existe que dans le Standard.</li>
 <li>Le simulateur tire 5 cartes par booster : 4 cartes libres et 1 carte garantie (Peu commune ou mieux en Standard, Épique ou mieux en Major). Le jeu ne publie pas les taux carte par carte : ils sont estimés pour retrouver exactement les chances par booster affichées. </li>
-<li>Le God pack n'est pas une carte : c'est un booster spécial qui remplace ton booster Standard (1 chance sur 50 000). Le jeu ne publie pas son contenu : le simulateur suppose 5 cartes Rare ou mieux (Rare 40 %, Épique 30 %, Légendaire 20 %, Mythique 10 %), dont au moins une Légendaire ou Mythique.</li>
+<li>Le God pack n'est pas une carte : c'est un booster spécial qui remplace ton booster Standard (1 chance sur 50 000). Le jeu ne publie pas son contenu : le simulateur suppose 5 cartes uniquement Légendaire ou Mythique, avec 75 % de chance de Légendaire et 25 % de Mythique pour chaque carte (répartition non publiée par le jeu).</li>
 <li>Standard : au moins une Peu commune ou mieux par booster. Major : au moins une Épique ou mieux par booster.</li>
 </ul>
 <p class="mute" style="margin-top:24px">Statistiques pour le jeu Frag Cards : <a href="https://app.evafragcards.com" style="color:var(--go)">app.evafragcards.com</a>. Outil non officiel, calculé à partir des taux affichés dans le jeu.</p>
@@ -320,11 +322,12 @@ const SL={std:fitSlots('std'),maj:fitSlots('maj')};
 const pick=d=>{let x=Math.random();for(const k in d){x-=d[k];if(x<0)return k}return Object.keys(d).pop()};
 const RN=k=>R.find(r=>r.k===k);
 /* God pack : booster spécial (1 sur 50 000 en Standard) qui remplace le booster ouvert.
-   Contenu non publié par le jeu : hypothèse de 5 cartes Rare ou mieux, dont au moins une Légendaire ou Mythique. */
-const GOD={rare:.4,epic:.3,legendary:.2,mythic:.1};
-const godCards=()=>{const b=[0,1,2,3,4].map(()=>pick(GOD));if(!b.some(k=>k==='legendary'||k==='mythic'))b[4]=pick({legendary:.67,mythic:.33});return b};
+   Contenu non publié par le jeu : hypothèse de 5 cartes uniquement Légendaire ou Mythique (75 % / 25 % par carte). */
+const GOD={legendary:.75,mythic:.25};
+const godCards=()=>[0,1,2,3,4].map(()=>pick(GOD));
+const SHORT={uncommon:'Peu com.',legendary:'Légend.'};
 const byR=(x,y)=>ORDER.indexOf(x)-ORDER.indexOf(y);
-const cardsHTML=b=>`<div class="pack">${b.map(k=>{const r=RN(k),hi=ORDER.indexOf(k)>=3;return `<div class="card${hi?' hi':''}" style="--cc:${fill(r)};--ccs:${r.c}"><i></i><b>${r.n}</b></div>`}).join('')}</div>`;
+const cardsHTML=b=>`<div class="pack">${b.map(k=>{const r=RN(k),hi=ORDER.indexOf(k)>=3;return `<div class="card${hi?' hi':''}" style="--cc:${fill(r)};--ccs:${r.c}"><i></i><b><span class="lg">${r.n}</span><span class="sh">${SHORT[k]||r.n}</span></b></div>`}).join('')}</div>`;
 let sim=null;
 const siCost=()=>{$('siCost').textContent=fmt(Math.max(1,+$('siN').value||1)*P[$('siP').value].price)};
 $('siN').oninput=siCost;$('siP').oninput=()=>{sim=null;siCost();renderSim()};
@@ -347,7 +350,7 @@ const pk=$('siP').value,pp=P[pk].p;
 if(!sim){$('siLast').innerHTML='';$('siRows').innerHTML='';$('siLog').textContent='Appuie sur « Ouvrir » pour lancer une simulation.';return}
 const N=sim.opened,ex=x=>x>=10?fmt(x):new Intl.NumberFormat('fr-FR',{maximumSignificantDigits:2}).format(x),pl=(n,w)=>nf.format(n)+' '+w+(n>1?'s':'');
 const g=sim.godLast;
-$('siLast').innerHTML=(g?`<div class="god" role="status"><h3>${sim.lastGod?'Tu ouvres un God pack !':'God pack débloqué !'}</h3><p>${sim.lastGod?'Ton booster Standard s\'est transformé en God pack : 5 cartes Rare ou mieux.':'Au booster n° '+nf.format(g.n)+', ton booster Standard s\'est transformé en God pack.'}${sim.god>1?' ('+nf.format(sim.god)+' God packs en tout)':''}</p>${cardsHTML(g.cards)}</div>`:'')+
+$('siLast').innerHTML=(g?`<div class="god" role="status"><h3>${sim.lastGod?'Tu ouvres un God pack !':'God pack débloqué !'}</h3><p>${sim.lastGod?'Ton booster Standard s\'est transformé en God pack : 5 cartes Légendaire ou Mythique.':'Au booster n° '+nf.format(g.n)+', ton booster Standard s\'est transformé en God pack.'}${sim.god>1?' ('+nf.format(sim.god)+' God packs en tout)':''}</p>${cardsHTML(g.cards)}</div>`:'')+
 (sim.lastGod?'':`<div class="mute" style="font-size:14px;margin-bottom:6px">Dernier booster ouvert (5 cartes)</div>${cardsHTML(sim.last)}`);
 $('siRows').innerHTML=ORDER.filter(k=>pp[k]).map(k=>{const r=RN(k),c=sim.cards[k]||0,b=sim.packs[k]||0;
 return `<div class="row">${tag(r)}<div class="bar"><i style="width:${(b/N*100).toFixed(2)}%;background:${fill(r)}"></i></div><div class="pct" style="color:${r.c}">${nf.format(c)}</div>
